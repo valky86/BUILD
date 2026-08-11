@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BUILD Studio — 把想法变成视频</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <h2>BUILD Studio</h2>
+    <button id="np-create" class="primary">
+      <span>新建项目</span>
+      <span class="btn-icon">＋</span>
+    </button>
+    <ul id="project-list"></ul>
+    <button id="btn-settings" class="ghost">⚙ 全局设置</button>
+  </aside>
+
+  <main id="main">
+    <header id="topbar">
+      <nav id="tabs">
+        <button data-view="plan" class="active">规划工作台</button>
+        <button id="tab-manual" data-view="run" disabled>手动生成</button>
+        <button id="tab-final" data-view="final" disabled>成品库</button>
+      </nav>
+      <h1 id="proj-title">选择一个项目，或新建一个开始</h1>
+    </header>
+
+    <!-- 规划工作台 -->
+    <section id="view-plan" class="view">
+      <div class="card">
+        <div class="card-eyebrow">需求输入</div>
+        <h3>告诉系统你想做什么</h3>
+        <textarea id="theme" rows="4"
+          placeholder="描述你要生成的视频主题，例如: 乐高积木孙悟空人仔拼装全过程 (桌面微距, 人手拼装)。
+
+请尽量写清楚:
+① 要生成什么产品或场景
+② 模型或成品是关节可活动, 还是固定造型
+③ 材质是什么 (积木 / 黏土 / 陶瓷 / 金属 / 布料)
+④ 成品的姿势或最终展示方式
+⑤ 制作环境 (桌面 / 工作台 / 灯光 / 背景)
+⑥ 期望的节奏或时长 (如: 快节奏 5 段)
+
+没有描述到的部分, 系统会自动判定。"></textarea>
+        <div class="row">
+          <label class="click-upload">参考图片(点击即传, 自动缩放) <input id="image" type="file" accept="image/*" hidden></label>
+          <button id="btn-reset-image" class="ghost danger">重置图片</button>
+          <button id="btn-plan" class="primary">
+            <span>生成规划</span>
+            <span class="btn-icon">→</span>
+          </button>
+          <span id="upload-status" class="dim"></span>
+        </div>
+      </div>
+
+      <div id="intake-box" class="card hidden">
+        <div class="card-eyebrow">AI 理解</div>
+        <h3>需求分类结果 <button id="btn-intake-edit" class="ghost small">编辑</button></h3>
+        <div id="intake-view">
+          <p>品类: <b id="ik-category"></b> 策略: <b id="ik-strategy"></b> 建议段数: <b id="ik-segments"></b></p>
+          <p>工艺链: <span id="ik-flow"></span></p>
+          <p class="dim">理由: <span id="ik-rationale"></span></p>
+        </div>
+        <div id="intake-edit" class="hidden">
+          <div class="row">
+            <label>品类
+              <select id="ik-edit-category"></select>
+            </label>
+            <label>建议段数 <input id="ik-edit-segments" type="number" min="3" max="16"></label>
+          </div>
+          <div class="row"><button id="btn-intake-apply" class="small">应用修改</button></div>
+        </div>
+        <h4>澄清问答 (逐条回答, 注入规划)</h4>
+        <div id="questions"></div>
+      </div>
+
+      <div class="card" id="plan-run-card">
+        <div class="row between">
+          <div>
+            <div class="card-eyebrow">实时生成</div>
+            <h3>规划与运行进度</h3>
+          </div>
+          <div class="row">
+            <span id="run-status" class="badge">空闲</span>
+            <span id="save-status" class="dim"></span>
+          </div>
+        </div>
+        <div id="plan-segments"></div>
+        <textarea id="plan-text" rows="24" spellcheck="false" placeholder="生成规划后, 这里显示完整分镜文本。"></textarea>
+        <div class="row">
+          <button id="btn-save-plan" class="primary hidden" type="button">保存规划</button>
+        </div>
+        <pre id="log"></pre>
+        <div id="segments"></div>
+      </div>
+    </section>
+
+    <!-- 手动生成 -->
+    <section id="view-run" class="view hidden">
+      <div class="card">
+        <div class="row between">
+          <div>
+            <div class="card-eyebrow">流程完成后可用</div>
+            <h3>手动生成指定镜头</h3>
+          </div>
+          <div class="row">
+            <span id="manual-status" class="dim">自动流程完成后可以修改 PROMPT 并重新生成</span>
+          </div>
+        </div>
+        <div id="manual-segments"></div>
+      </div>
+    </section>
+
+    <!-- 成品库 -->
+    <section id="view-final" class="view hidden">
+      <div class="card">
+        <div class="row between">
+          <div>
+            <div class="card-eyebrow">成片</div>
+            <h3>预览与保存</h3>
+          </div>
+          <div class="row">
+            <button id="btn-merge" class="primary">
+              <span>保存视频</span>
+              <span class="btn-icon">↗</span>
+            </button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="click-upload">背景音乐(点击上传, 预览实时生效) <input id="audio-file" type="file" accept=".mp3,.wav,.m4a,.aac,.flac,.ogg" hidden></label>
+          <button id="btn-remove-audio" class="ghost">移除音频</button>
+          <button id="btn-reset-audio" class="ghost">重置(还原原始拼接)</button>
+          <span id="audio-status" class="dim"></span>
+        </div>
+        <div class="row hidden" id="volume-row">
+          <label>背景音乐音量
+            <input id="music-volume" type="range" min="10" max="300" value="100">
+            <span id="music-volume-label">100%</span>
+          </label>
+          <span class="dim">预览实时生效, 保存视频时写入成片</span>
+        </div>
+        <div class="row hidden" id="offset-row">
+          <label>音乐起点偏移
+            <input id="music-offset" type="number" min="0" step="1" value="0" style="width:70px">
+            <span class="dim">秒</span>
+          </label>
+          <span class="dim">调整后自动从头播放, 保存视频时写入成片</span>
+        </div>
+        <div id="final-player">
+          <video id="pv-video" preload="none"></video>
+          <canvas id="pv-wave" class="hidden"></canvas>
+          <div id="pv-controls">
+            <button id="btn-play">▶</button>
+            <button id="btn-pause" class="hidden">⏸</button>
+            <button id="btn-stop" class="ghost">■</button>
+            <span id="pv-time">0:00 / 0:00</span>
+            <span class="dim">键盘 ← / → 前进后退 5 秒</span>
+          </div>
+          <div id="pv-timeline"></div>
+          <div id="pv-info" class="dim"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-eyebrow">分段素材</div>
+        <h3>各段视频与尾帧</h3>
+        <div id="video-list"></div>
+      </div>
+    </section>
+
+    <!-- 设置 -->
+    <section id="view-settings" class="view hidden">
+      <div class="card">
+        <div class="card-eyebrow">环境配置</div>
+        <h3>ComfyUI 配置</h3>
+        <p class="desc">自动检测输出目录: <b id="auto-out-dir"></b></p>
+        <div class="env-field">
+          <label>自定义输出目录 (手动输入或选择文件夹)</label>
+          <div class="env-input-row">
+            <input id="custom-out-dir" placeholder="留空 = 自动检测 (ComfyUI/output)">
+            <button id="btn-pick-dir" class="ghost">📁 选择文件夹</button>
+            <input id="dir-picker" type="file" webkitdirectory hidden>
+            <span id="dir-pick-status" class="dim"></span>
+          </div>
+        </div>
+        <div class="env-field">
+          <label>默认工作流文件 (新建项目自动复制)</label>
+          <div class="env-input-row">
+            <label class="click-upload" for="wf-file">点击上传 .json</label>
+            <input id="wf-file" type="file" accept=".json" hidden>
+            <button id="btn-reset-wf" class="ghost">移除</button>
+            <span id="wf-status" class="dim"></span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-eyebrow">模型配置</div>
+        <h3>服务商与模型 (.env, BUILD 根目录)</h3>
+        <p class="desc">每个服务商 = Base URL + API Key(可 2 个轮询) + 模型列表(多个勾选逐个轮询)。点击「从服务拉取」自动获取 /models 列表, 点击模型即可勾选; 保存后同步到所有项目, 重启 webui 生效。</p>
+        <div id="providers"></div>
+        <div class="row">
+          <button id="btn-add-provider" class="ghost">＋ 添加服务商</button>
+        </div>
+      </div>
+      <div class="card" id="config-save-card">
+        <div class="card-eyebrow">保存配置</div>
+        <h3>确认配置完成</h3>
+        <div class="row">
+          <button id="btn-save-all" class="primary">
+            <span>保存配置</span>
+            <span class="btn-icon">✓</span>
+          </button>
+          <span id="env-status" class="dim"></span>
+        </div>
+        <p class="desc">保存全部配置 (输出目录 + 服务商 + 模型勾选), 同步到所有项目, 重启 webui 生效。</p>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

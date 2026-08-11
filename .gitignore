@@ -1,0 +1,42 @@
+# 密钥与配置(绝不提交)
+.env
+API.MD
+*.key
+*.pem
+
+# 个人环境 / 工具无关文件
+Claudecode.md
+.trae/
+.idea/
+.vscode/
+*.code-workspace
+
+# 运行时日志与临时文件
+*.log
+*.err
+*.bak
+LOG_*.md
+tmp/
+temp/
+plan.txt.bak
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 本地素材与产物
+first.png
+product.png
+*.mp4
+*.webm
+*.mov
+media/
+output/
+
+# 系统
+Thumbs.db
+Desktop.ini
+.DS_Store
