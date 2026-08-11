@@ -1462,3 +1462,19 @@ button.primary:disabled {
 }
 .setup-footer .row { margin: 0; }
 .setup-footer a.primary { text-decoration: none; text-align: center; }
+.setup-model-list {
+  max-height: 200px; overflow-y: auto;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--panel-2); padding: var(--gap-sm);
+  display: flex; flex-direction: column; gap: 2px;
+  margin: var(--gap-sm) 0;
+}
+.setup-model-item {
+  display: flex; align-items: center; gap: 8px;
+  font-size: var(--fs-sub); color: var(--text-dim);
+  padding: 2px 6px; border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+.setup-model-item:hover { background: var(--accent-soft); }
+.setup-model-item input { accent-color: var(--accent); }
+.setup-footer .small, .setup-model-list + .row .ghost.small { padding: 4px 10px; font-size: var(--fs-chip); }

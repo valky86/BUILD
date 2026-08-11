@@ -1135,6 +1135,8 @@ $("btn-reset-wf").onclick = async () => {
 // ---- 首次配置引导 --------------------------------------------------------
 let setupStep = 1;
 const SETUP_TOTAL = 3;
+let setupModels = [];
+let setupPicked = new Set();
 
 function setupPrefill() {
   const p = providersUI[0] || {};
@@ -1146,8 +1148,45 @@ function setupPrefill() {
   $("setup-wf-hint").textContent = setupWfUploaded
     ? "已有默认工作流 (新建项目自动复制), 可跳过或替换"
     : "尚未上传默认工作流, 建议在此上传 MinimaxH3 workflow";
+  setupModels = [];
+  setupPicked = new Set(p.models || []);
+  $("setup-model-box").classList.add("hidden");
+  renderSetupModels();
   setStatus($("setup-test-status"), "");
 }
+
+function renderSetupModels() {
+  const list = $("setup-model-list");
+  list.innerHTML = "";
+  const all = [...setupModels];
+  for (const m of setupPicked) if (!all.includes(m)) all.push(m);
+  for (const m of all.slice(0, 80)) {
+    const label = document.createElement("label");
+    label.className = "setup-model-item";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = setupPicked.has(m);
+    cb.onchange = () => {
+      if (cb.checked) setupPicked.add(m); else setupPicked.delete(m);
+      setStatus($("setup-model-count"), "");
+    };
+    label.appendChild(cb);
+    label.appendChild(document.createTextNode(m));
+    list.appendChild(label);
+  }
+  $("setup-model-count").textContent = all.length > 80
+    ? `已选 ${setupPicked.size} 个 (列表过长仅显示前 80, 可在全局设置中补充)`
+    : `已选 ${setupPicked.size} 个`;
+}
+
+$("setup-pick-all").onclick = () => {
+  for (const m of setupModels.slice(0, 80)) setupPicked.add(m);
+  renderSetupModels();
+};
+$("setup-pick-none").onclick = () => {
+  setupPicked.clear();
+  renderSetupModels();
+};
 
 function setupGo(n) {
   setupStep = n;
@@ -1186,7 +1225,11 @@ $("btn-setup-test").onclick = async () => {
       method: "POST",
       body: JSON.stringify({ base_url, api_key: key }),
     });
-    setStatus($("setup-test-status"), `连接成功 ✓ 拉取到 ${r.models.length} 个模型`, "status-ok");
+    setupModels = r.models || [];
+    setupPicked = new Set((providersUI[0] || {}).models || []);
+    $("setup-model-box").classList.remove("hidden");
+    renderSetupModels();
+    setStatus($("setup-test-status"), `连接成功 ✓ 拉取到 ${setupModels.length} 个模型, 请勾选规划模型`, "status-ok");
   } catch (e) { setStatus($("setup-test-status"), e.message, "status-err"); }
 };
 
@@ -1213,6 +1256,12 @@ $("setup-finish").onclick = async () => {
   const k2 = $("setup-key2").value.trim();
   if (k1) env["OPENAI_API_KEY"] = k1;
   if (k2) env["OPENAI_API_KEY2"] = k2;
+  if ((k1 || k2) && !setupPicked.size) {
+    setStatus($("setup-hint"), "请先在步骤 1 勾选至少 1 个规划模型 (测试连接后自动加载列表)", "status-err");
+    setupGo(1);
+    return;
+  }
+  if (setupPicked.size) env["REVIEW_MODELS"] = [...setupPicked].join(",");
   setStatus($("setup-hint"), "保存中...");
   try {
     if (Object.keys(env).length) {

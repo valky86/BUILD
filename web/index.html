@@ -261,6 +261,15 @@
           <button id="btn-setup-test" class="ghost">测试连接</button>
           <span id="setup-test-status" class="dim"></span>
         </div>
+        <div id="setup-model-box" class="hidden" style="margin-top:var(--gap-md)">
+          <label>选择规划模型 (测试成功后自动加载, 可多选)</label>
+          <div class="setup-model-list" id="setup-model-list"></div>
+          <div class="row">
+            <button id="setup-pick-all" class="ghost small">全选</button>
+            <button id="setup-pick-none" class="ghost small">清空</button>
+            <span class="dim" id="setup-model-count"></span>
+          </div>
+        </div>
       </div>
       <div class="setup-pane hidden" data-pane="2">
         <h3>确认 ComfyUI 输出目录</h3>
