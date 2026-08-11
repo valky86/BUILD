@@ -215,9 +215,83 @@
           <span id="env-status" class="dim"></span>
         </div>
         <p class="desc">保存全部配置 (输出目录 + 服务商 + 模型勾选), 同步到所有项目, 重启 webui 生效。</p>
+        <div class="row" style="margin-top:var(--gap-md)">
+          <button id="btn-reopen-setup" class="ghost">🎓 重新打开首次配置引导</button>
+        </div>
       </div>
     </section>
   </main>
+</div>
+
+<!-- 首次配置引导 -->
+<div id="setup-guide" class="setup-overlay hidden">
+  <div class="setup-modal">
+    <div class="setup-header">
+      <h2>🎓 首次配置引导</h2>
+      <span class="dim">完成 3 步即可开始使用</span>
+    </div>
+    <div class="setup-steps">
+      <div class="setup-dot active" data-step="1">1 · API Key</div>
+      <div class="setup-line"></div>
+      <div class="setup-dot" data-step="2">2 · 输出目录</div>
+      <div class="setup-line"></div>
+      <div class="setup-dot" data-step="3">3 · Workflow</div>
+    </div>
+    <div class="setup-body">
+      <div class="setup-pane" data-pane="1">
+        <h3>获取 ModelScope API Key</h3>
+        <ol class="setup-ol">
+          <li>打开 <a href="https://modelscope.cn" target="_blank" rel="noopener">modelscope.cn</a>,注册 / 登录账号</li>
+          <li>右上角头像 → 进入「控制台」→ 左侧选择「API-KEY 管理」</li>
+          <li>点击「创建」生成 API-KEY(以 <code>ms-</code> 开头),复制粘贴到下方</li>
+        </ol>
+        <div class="row">
+          <a class="primary" href="https://modelscope.cn" target="_blank" rel="noopener">前往 ModelScope 注册 ↗</a>
+        </div>
+        <div class="env-field">
+          <label>Base URL</label>
+          <input id="setup-base-url" placeholder="https://api-inference.modelscope.cn/v1">
+        </div>
+        <div class="env-field">
+          <label>API Key (可填 2 个, 自动轮询切换)</label>
+          <input id="setup-key1" type="password" placeholder="ms-xxxxxxxx">
+          <input id="setup-key2" type="password" placeholder="备用 Key (可选)" style="margin-top:var(--gap-sm)">
+        </div>
+        <div class="row">
+          <button id="btn-setup-test" class="ghost">测试连接</button>
+          <span id="setup-test-status" class="dim"></span>
+        </div>
+      </div>
+      <div class="setup-pane hidden" data-pane="2">
+        <h3>确认 ComfyUI 输出目录</h3>
+        <p class="desc">视频与项目文件保存在 ComfyUI 的 <b>output 文件夹</b> 下。<br>自动检测: <b id="setup-auto-dir"></b></p>
+        <div class="env-field">
+          <label>输出目录 (留空 = 使用自动检测)</label>
+          <input id="setup-out-dir" placeholder="例如 D:/ComfyUI_windows_portable/ComfyUI/output">
+          <span id="setup-dir-status" class="dim"></span>
+        </div>
+        <p class="desc">校验: 目录下应能看到 <code>BUILD/</code> 项目文件夹, 并在 ComfyUI 输出设置中确认此处为真实 output 路径。</p>
+      </div>
+      <div class="setup-pane hidden" data-pane="3">
+        <h3>上传 MinimaxH3 Workflow</h3>
+        <p class="desc">上传你的 MinimaxH3 workflow JSON(提示词节点 + 首帧 LoadImage + 视频输出节点)。系统会自动识别节点绑定并注入 <code>BUILD/&lt;项目&gt;/MOTION</code> 输出前缀。</p>
+        <div class="env-input-row">
+          <label class="click-upload" for="setup-wf-file">选择 workflow .json 文件</label>
+          <input id="setup-wf-file" type="file" accept=".json" hidden>
+          <span id="setup-wf-status" class="dim"></span>
+        </div>
+        <p class="desc" id="setup-wf-hint"></p>
+      </div>
+    </div>
+    <div class="setup-footer">
+      <div class="row">
+        <button id="setup-prev" class="ghost">上一步</button>
+        <button id="setup-next" class="primary">下一步</button>
+        <button id="setup-finish" class="primary hidden">保存并完成</button>
+      </div>
+      <span id="setup-hint" class="dim"></span>
+    </div>
+  </div>
 </div>
 <script src="app.js"></script>
 </body>

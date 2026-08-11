@@ -1410,3 +1410,55 @@ button.primary:disabled {
   padding: 7px 18px;
   font-size: var(--fs-input);
 }
+
+/* ---- 首次配置引导 ---- */
+.setup-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(14, 12, 10, 0.82);
+  backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--pad-xl);
+}
+.setup-modal {
+  width: min(640px, 100%);
+  max-height: 92vh; overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  padding: var(--pad-xl);
+}
+.setup-header { margin-bottom: var(--gap-lg); }
+.setup-header h2 { margin: 0; font-size: var(--fs-heading); }
+.setup-steps {
+  display: flex; align-items: center; gap: var(--gap-sm);
+  margin-bottom: var(--gap-lg);
+}
+.setup-dot {
+  padding: 4px 12px; border-radius: 999px;
+  font-size: var(--fs-chip); color: var(--text-muted);
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.setup-dot.active {
+  color: var(--accent); border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.setup-dot.done { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
+.setup-line {
+  flex: 1; height: 1px; background: var(--line-2);
+}
+.setup-body .setup-pane h3 { margin: 0 0 var(--gap-md); }
+.setup-ol { margin: 0 0 var(--gap-lg); padding-left: var(--pad-lg); color: var(--text-dim); line-height: 1.8; }
+.setup-ol code, .setup-body code {
+  font-family: var(--font-mono); font-size: 0.9em; color: var(--accent);
+  background: var(--accent-soft); padding: 1px 6px; border-radius: var(--radius-xs);
+}
+.setup-footer {
+  margin-top: var(--gap-lg); padding-top: var(--gap-md);
+  border-top: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--gap-md);
+  flex-wrap: wrap;
+}
+.setup-footer .row { margin: 0; }
+.setup-footer a.primary { text-decoration: none; text-align: center; }

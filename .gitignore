@@ -36,6 +36,11 @@ product.png
 media/
 output/
 
+# PyInstaller 打包产物
+build/
+dist/
+*.spec.bak
+
 # 系统
 Thumbs.db
 Desktop.ini

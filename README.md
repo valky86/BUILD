@@ -40,7 +40,8 @@ REVIEW_MODELS=Qwen/Qwen3.5-122B-A10B,Qwen/Qwen3.5-35B-A3B
 python webui.py --port 8189
 
 # 4. 浏览器打开 http://127.0.0.1:8189
-#    - 先上传一份 workflow(全局设置),默认读取 workflow_default.json
+#    - 首次打开会自动弹出「配置引导」: 注册 ModelScope 获取 API Key、确认 ComfyUI 输出目录、上传 MinimaxH3 Workflow
+#    - 之后可在「全局设置 → 重新打开首次配置引导」中再次配置
 #    - 新建项目 → 输入主题与分镜 → 生成规划 → 自动逐段生成
 ```
 

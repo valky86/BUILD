@@ -877,6 +877,7 @@ $("btn-merge").onclick = async () => {
 // ---- 设置 ----------------------------------------------------------------
 let providersUI = [];  // [{base_url, keys: [], models: [], picked: Set}]
 let modelPresets = []; // [{name, base_url}]
+let setupWfUploaded = false;
 
 function esc(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -1049,6 +1050,7 @@ async function loadSettings() {
   const s = await api("/api/settings");
   categories = s.categories || [];
   modelPresets = s.model_presets || [];
+  setupWfUploaded = !!s.workflow_uploaded;
   $("auto-out-dir").textContent = s.auto_out_dir || "未检测到 (无法自动定位输出目录)";
   $("custom-out-dir").value = (s.env && s.env["COMFYUI_OUTPUT_DIR"]) || "";
   setStatus($("dir-pick-status"), "");
@@ -1130,10 +1132,113 @@ $("btn-reset-wf").onclick = async () => {
   } catch (e) { setStatus($("wf-status"), e.message, "status-err"); }
 };
 
+// ---- 首次配置引导 --------------------------------------------------------
+let setupStep = 1;
+const SETUP_TOTAL = 3;
+
+function setupPrefill() {
+  const p = providersUI[0] || {};
+  $("setup-base-url").value = p.base_url || "https://api-inference.modelscope.cn/v1";
+  $("setup-key1").value = (p.keys || [])[0] || "";
+  $("setup-key2").value = (p.keys || [])[1] || "";
+  $("setup-auto-dir").textContent = $("auto-out-dir").textContent || "未检测到";
+  $("setup-out-dir").value = $("custom-out-dir").value || "";
+  $("setup-wf-hint").textContent = setupWfUploaded
+    ? "已有默认工作流 (新建项目自动复制), 可跳过或替换"
+    : "尚未上传默认工作流, 建议在此上传 MinimaxH3 workflow";
+  setStatus($("setup-test-status"), "");
+}
+
+function setupGo(n) {
+  setupStep = n;
+  document.querySelectorAll(".setup-pane").forEach((p) =>
+    p.classList.toggle("hidden", p.dataset.pane !== String(n)));
+  document.querySelectorAll(".setup-dot").forEach((d) => {
+    const s = parseInt(d.dataset.step, 10);
+    d.classList.toggle("active", s === n);
+    d.classList.toggle("done", s < n);
+  });
+  $("setup-prev").classList.toggle("hidden", n === 1);
+  $("setup-next").classList.toggle("hidden", n === SETUP_TOTAL);
+  $("setup-finish").classList.toggle("hidden", n !== SETUP_TOTAL);
+  setStatus($("setup-hint"), "");
+}
+
+async function openSetupGuide() {
+  try { await loadSettings(); } catch (e) { /* 设置面板数据加载失败也不阻塞引导 */ }
+  setupPrefill();
+  $("setup-guide").classList.remove("hidden");
+  setupGo(1);
+}
+
+$("btn-reopen-setup").onclick = openSetupGuide;
+
+$("setup-prev").onclick = () => { if (setupStep > 1) setupGo(setupStep - 1); };
+$("setup-next").onclick = () => { if (setupStep < SETUP_TOTAL) setupGo(setupStep + 1); };
+
+$("btn-setup-test").onclick = async () => {
+  const base_url = $("setup-base-url").value.trim();
+  const key = ($("setup-key1").value.trim() || $("setup-key2").value.trim());
+  if (!base_url) { setStatus($("setup-test-status"), "请先填写 Base URL", "status-err"); return; }
+  setStatus($("setup-test-status"), "测试连接中...");
+  try {
+    const r = await api("/api/settings/fetch-models", {
+      method: "POST",
+      body: JSON.stringify({ base_url, api_key: key }),
+    });
+    setStatus($("setup-test-status"), `连接成功 ✓ 拉取到 ${r.models.length} 个模型`, "status-ok");
+  } catch (e) { setStatus($("setup-test-status"), e.message, "status-err"); }
+};
+
+$("setup-wf-file").onchange = async () => {
+  const f = $("setup-wf-file").files[0];
+  if (!f) return;
+  $("setup-wf-file").value = "";
+  setStatus($("setup-wf-status"), "上传中...");
+  try {
+    const fd = new FormData();
+    fd.append("file", f);
+    const r = await api("/api/settings/workflow", { method: "POST", body: fd });
+    setStatus($("setup-wf-status"), `已上传 ✓ 同步到 ${r.synced_projects} 个项目`, "status-ok");
+  } catch (e) { setStatus($("setup-wf-status"), e.message, "status-err"); }
+};
+
+$("setup-finish").onclick = async () => {
+  const env = {};
+  const dir = $("setup-out-dir").value.trim();
+  if (dir) env["COMFYUI_OUTPUT_DIR"] = dir;
+  const base_url = $("setup-base-url").value.trim();
+  if (base_url) env["OPENAI_BASE_URL"] = base_url;
+  const k1 = $("setup-key1").value.trim();
+  const k2 = $("setup-key2").value.trim();
+  if (k1) env["OPENAI_API_KEY"] = k1;
+  if (k2) env["OPENAI_API_KEY2"] = k2;
+  setStatus($("setup-hint"), "保存中...");
+  try {
+    if (Object.keys(env).length) {
+      await api("/api/settings", { method: "PUT", body: JSON.stringify({ env }) });
+    }
+    await api("/api/settings/setup-done", { method: "POST", body: JSON.stringify({ done: true }) });
+    $("setup-guide").classList.add("hidden");
+    location.reload();
+  } catch (e) { setStatus($("setup-hint"), e.message, "status-err"); }
+};
+
 // ---- 轮询 ----------------------------------------------------------------
 setInterval(() => {
   const active = !document.getElementById("view-run").classList.contains("hidden");
   if (active && cur) pollStatus();
 }, 4000);
+
+// ---- 首次配置引导检测 ----------------------------------------------------
+(async () => {
+  try {
+    const s = await api("/api/settings");
+    setupWfUploaded = !!s.workflow_uploaded;
+    if (!s.setup_done) {
+      await openSetupGuide();
+    }
+  } catch (e) { /* 设置读取失败时静默, 不阻塞页面 */ }
+})();
 
 loadProjects().catch((e) => alert(e.message));

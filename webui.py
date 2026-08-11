@@ -30,10 +30,37 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import merger
 import planner
 
-BASE = pathlib.Path(__file__).resolve().parent
+FROZEN = bool(getattr(sys, "frozen", False))
+if FROZEN:
+    BASE = pathlib.Path(sys.executable).resolve().parent
+else:
+    BASE = pathlib.Path(__file__).resolve().parent
 PORTABLE = BASE.parent
-WEB = BASE / "web"
+
+
+def _bundle_root() -> pathlib.Path:
+    """PyInstaller 打包后资源目录 (_MEIPASS), 源码模式 = 项目根。"""
+    if FROZEN:
+        return pathlib.Path(getattr(sys, "_MEIPASS", BASE))
+    return BASE
+
+
+def _scripts_root() -> pathlib.Path:
+    """子进程脚本副本源: 打包后位于 _MEIPASS/scripts, 否则项目根。"""
+    if FROZEN:
+        return _bundle_root() / "scripts"
+    return BASE
+
+
+WEB = _bundle_root() / "web"
 PORT = 8189
+
+
+def _spawn(script: pathlib.Path) -> list[str]:
+    """子进程启动命令: 打包后由同一 exe 的 --build-child 分支执行脚本。"""
+    if FROZEN:
+        return [sys.executable, "--build-child", str(script)]
+    return [sys.executable, str(script)]
 
 app = FastAPI(title="BUILD Control", version="1.0")
 
@@ -53,10 +80,14 @@ def _read_env_file(path: pathlib.Path) -> dict[str, str]:
 
 
 def output_root() -> pathlib.Path:
-    """COMFYUI_OUTPUT_DIR 优先, 否则使用便携版 ComfyUI/output。"""
+    """COMFYUI_OUTPUT_DIR 优先, 否则沿目录树上溯找名为 output 的目录, 最后回退便携版路径。"""
     value = _read_env_file(BASE / ".env").get("COMFYUI_OUTPUT_DIR", "").strip()
-    root = pathlib.Path(value) if value else PORTABLE / "ComfyUI" / "output"
-    return root.expanduser().resolve()
+    if value:
+        return pathlib.Path(value).expanduser().resolve()
+    auto = _auto_out_dir()
+    if auto:
+        return pathlib.Path(auto)
+    return PORTABLE / "ComfyUI" / "output"
 
 
 def projects_root() -> pathlib.Path:
@@ -88,7 +119,7 @@ def is_project(p: pathlib.Path) -> bool:
 def _sync_project_files(p: pathlib.Path):
     p.mkdir(parents=True, exist_ok=True)
     for f in ("build_system.py", "chain_build.py", "planner.py", "reviewer.py", "merger.py"):
-        src = BASE / f
+        src = _scripts_root() / f
         if src.exists():
             shutil.copy2(src, p / f)
     env = BASE / ".env"
@@ -614,7 +645,7 @@ def build_start(name: str):
     if not script.exists():
         raise HTTPException(500, "项目缺少 build_system.py (请先同步脚本)")
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
-    proc = subprocess.Popen([sys.executable, str(script)], cwd=str(p), env=env,
+    proc = subprocess.Popen(_spawn(script), cwd=str(p), env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             encoding="utf-8", errors="replace")
     b["proc"] = proc
@@ -656,7 +687,7 @@ def build_manual(name: str, req: ManualGenerateIn):
         (p / name_).unlink(missing_ok=True)
     _interrupt_project_prompt(p)
     env = dict(os.environ, PYTHONIOENCODING="utf-8", BUILD_FROM=str(req.n), MANUAL_MODE="1")
-    proc = subprocess.Popen([sys.executable, str(p / "build_system.py")], cwd=str(p), env=env,
+    proc = subprocess.Popen(_spawn(p / "build_system.py"), cwd=str(p), env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             encoding="utf-8", errors="replace")
     b["proc"] = proc
@@ -1025,6 +1056,9 @@ def _auto_out_dir() -> str:
     for parent in BASE.parents:
         if parent.name == "output":
             return str(parent)
+        cand = parent / "ComfyUI" / "output"
+        if cand.is_dir():
+            return str(cand)
     return ""
 
 
@@ -1036,7 +1070,23 @@ def get_settings():
     return {"env": env, "providers": parse_providers(env), "model_presets": MODEL_PRESETS,
             "categories": list(CATEGORIES),
             "auto_out_dir": str(output_root()),
-            "workflow_uploaded": workflow.exists() and workflow.stat().st_size > 0}
+            "workflow_uploaded": workflow.exists() and workflow.stat().st_size > 0,
+            "setup_done": env.get("SETUP_DONE", "").strip().lower() in ("1", "true", "yes")}
+
+
+class SetupDoneIn(BaseModel):
+    done: bool = True
+
+
+@app.post("/api/settings/setup-done")
+def set_setup_done(req: SetupDoneIn):
+    """写入/清除首次配置引导完成标记 (SETUP_DONE 存于 .env)。"""
+    ep = BASE / ".env"
+    env = _read_env_file(ep)
+    env["SETUP_DONE"] = "true" if req.done else "false"
+    ep.write_text("\n".join(f"{k}={v}" for k, v in env.items()) + "\n", encoding="utf-8")
+    _sync_to_projects(ep)
+    return {"ok": True, "setup_done": req.done}
 
 
 @app.post("/api/settings/fetch-models")
@@ -1147,7 +1197,7 @@ def _sync_to_projects(ep: pathlib.Path) -> int:
             continue
         shutil.copy2(ep, sub / ".env")
         for f in ("build_system.py", "chain_build.py", "reviewer.py", "planner.py", "merger.py"):
-            src = BASE / f
+            src = _scripts_root() / f
             if src.exists():
                 shutil.copy2(src, sub / f)
         synced += 1
@@ -1171,6 +1221,17 @@ CATEGORIES = ["糕点", "积木模型", "微缩房子", "微缩发动机", "陶�
 
 
 if __name__ == "__main__":
+    if FROZEN and "--build-child" in sys.argv:
+        import runpy
+        i = sys.argv.index("--build-child")
+        script = pathlib.Path(sys.argv[i + 1])
+        sys.argv = [str(script)] + sys.argv[i + 2:]
+        runpy.run_path(str(script), run_name="__main__")
+        sys.exit(0)
+    if FROZEN:
+        seed = _bundle_root() / "workflow_default.json"
+        if seed.exists() and not (BASE / "workflow_default.json").exists():
+            shutil.copy2(seed, BASE / "workflow_default.json")
     import argparse
     ap = argparse.ArgumentParser(description="BUILD 控制前端")
     ap.add_argument("--port", type=int, default=PORT)
